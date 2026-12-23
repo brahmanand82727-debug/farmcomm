@@ -108,7 +108,7 @@ jobs:
           if [ "$SIGNING" = "temporary-ci" ]; then
             echo "::warning::Signing secrets not set - building with ephemeral CI keystore (NOT for distribution). Add FARMCOMM_* secrets for production signing."
           fi
-          ./gradlew :vector-app:assembleFdroidRelease --no-daemon -PfarmcommSigningEnv=1
+          ./gradlew :vector-app:assembleFdroidRelease --no-daemon
 
       - name: Locate APK + compute SHA-256
         run: |

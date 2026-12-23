@@ -238,7 +238,7 @@ android {
             // Release signing material comes from environment/Gradle properties only:
             // FARMCOMM_STORE_FILE, FARMCOMM_STORE_PASSWORD, FARMCOMM_KEY_PASSWORD.
             // Unset => task not wired; debug builds (signingConfigs.debug) still work.
-            storeFile System.getenv("FARMCOMM_STORE_FILE")?.let { file(it) }
+            storeFile System.getenv("FARMCOMM_STORE_FILE") ? file(System.getenv("FARMCOMM_STORE_FILE")) : null
             storePassword System.getenv("FARMCOMM_STORE_PASSWORD")
             keyPassword System.getenv("FARMCOMM_KEY_PASSWORD")
         }
