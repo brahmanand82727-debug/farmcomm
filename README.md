@@ -1,3 +1,23 @@
+# FarmComm — Lightweight Android Matrix client
+
+> **Download (GitHub Releases):** [⬇️ FarmComm v0.1.0-ci — vector-fdroid-release.apk + sha256sum.txt](https://github.com/brahmanand82727-debug/farmcomm/releases/tag/v0.1.0-ci)
+> SHA-256: `5fea9a14af62dfee4b77904c2109fadedaaeb4481988cc1d071547961a7caa78`
+> CI-built on GitHub Actions (cloud-first) · arm64-v8a · fdroid release.
+
+### Install
+1. Download `vector-fdroid-release.apk` from the [Releases page](https://github.com/brahmanand82727-debug/farmcomm/releases/tag/v0.1.0-ci) and verify: `sha256sum vector-fdroid-release.apk`.
+2. Install on your device (allow "install unknown apps" for your browser/file manager).
+3. On first launch, sign in with your existing Matrix ID / set up the account.
+
+### Pre-filled server / config (Option B)
+- Server: `https://kali-box.tailf8ceae.ts.net` (port **443** via Tailscale Funnel).
+- **No VPN/Tailscale/Gmail required** — Funnel serves 443 publicly.
+- Web client: https://app.element.io (can use `@kali-server` as the user id).
+
+> Note: this build is CI-signed with an ephemeral keystore (NOT for distribution). Set `FARMCOMM_*` repo secrets for production signing.
+
+---
+
 [![Latest build](https://github.com/element-hq/element-android/actions/workflows/build.yml/badge.svg?query=branch%3Adevelop)](https://github.com/element-hq/element-android/actions/workflows/build.yml?query=branch%3Adevelop)
 [![Weblate](https://translate.element.io/widgets/element-android/-/svg-badge.svg)](https://translate.element.io/engage/element-android/?utm_source=widget)
 [![Element Android Matrix room #element-android:matrix.org](https://img.shields.io/matrix/element-android:matrix.org.svg?label=%23element-android:matrix.org&logo=matrix&server_fqdn=matrix.org)](https://matrix.to/#/#element-android:matrix.org)
