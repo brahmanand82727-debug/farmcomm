@@ -46,8 +46,21 @@ jobs:
       - name: Set up Gradle (cached)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK components (preinstalled SDK on ubuntu-latest, compileSdk 36)
+        run: |
+          set -e
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER=$(command -v sdkmanager)
+          else
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -5
+          else
+            echo "sdkmanager not found; relying on preinstalled SDK"
+          fi
 
       - name: Run Ipv4FirstDnsTest (3/3 expected)
         run: ./gradlew :matrix-sdk-android:testDebugUnitTest --tests "*Ipv4FirstDnsTest" --no-daemon
