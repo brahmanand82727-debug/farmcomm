@@ -92,13 +92,13 @@ jobs:
             echo "SIGNING=temporary-ci" >> "$GITHUB_ENV"
             KEYSTORE="$RUNNER_TEMP/farmcomm-ci.jks"
             if [ ! -f "$KEYSTORE" ]; then
-              keytool -genkeypair -v -keystore "$KEYSTORE" -storepass farmcommci -alias farmcommci -keypass farmcommci -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FarmComm CI, OU=CI, O=FarmComm, C=IN"
+              keytool -genkeypair -v -keystore "$KEYSTORE" -storepass farmcommci -alias farmcomm -keypass farmcommci -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FarmComm CI, OU=CI, O=FarmComm, C=IN"
             fi
             {
               echo "FARMCOMM_STORE_FILE=$KEYSTORE"
               echo "FARMCOMM_STORE_PASSWORD=farmcommci"
               echo "FARMCOMM_KEY_PASSWORD=farmcommci"
-              echo "FARMCOMM_KEY_ALIAS=farmcommci"
+              echo "FARMCOMM_KEY_ALIAS=farmcomm"
             } >> "$GITHUB_ENV"
           fi
 
