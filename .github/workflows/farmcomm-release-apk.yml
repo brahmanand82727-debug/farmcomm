@@ -1,7 +1,8 @@
 name: FarmComm Release APK (CI)
 
 # Cloud-first: all Release APK builds run on GitHub Actions (not on Kali).
-# Signing uses GitHub Secrets; if absent the build is unsigned/flagged (never a silent signed APK).
+# Signing uses GitHub Secrets; if absent a throwaway CI keystore is generated so a
+# real Release APK still builds on CI (clearly flagged - NOT for distribution).
 
 on:
   push:
@@ -84,19 +85,30 @@ jobs:
             } >> "$GITHUB_ENV"
             echo "SIGNING=enabled"
           else
-            echo "SIGNING=disabled (no secrets) -> unsigned/debug-signed, clearly flagged"
-            echo "SIGNING=disabled" >> "$GITHUB_ENV"
+            # No production secrets: generate a throwaway CI keystore so a real
+            # Release APK can still be packaged/signed on CI (clearly flagged -
+            # NOT for distribution; set FARMCOMM_* secrets for production signing).
+            echo "SIGNING=temporary-ci (no secrets -> ephemeral CI keystore, flagged)"
+            echo "SIGNING=temporary-ci" >> "$GITHUB_ENV"
+            KEYSTORE="$RUNNER_TEMP/farmcomm-ci.jks"
+            if [ ! -f "$KEYSTORE" ]; then
+              keytool -genkeypair -v -keystore "$KEYSTORE" -storepass farmcommci -alias farmcommci -keypass farmcommci -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FarmComm CI, OU=CI, O=FarmComm, C=IN"
+            fi
+            {
+              echo "FARMCOMM_STORE_FILE=$KEYSTORE"
+              echo "FARMCOMM_STORE_PASSWORD=farmcommci"
+              echo "FARMCOMM_KEY_PASSWORD=farmcommci"
+              echo "FARMCOMM_KEY_ALIAS=farmcommci"
+            } >> "$GITHUB_ENV"
           fi
 
       - name: Build Release APK (fdroid, arm64-v8a)
         run: |
           set -e
-          if [ "$SIGNING" = "enabled" ]; then
-            ./gradlew :vector-app:assembleFdroidRelease --no-daemon -PfarmcommSigningEnv=1
-          else
-            echo "::warning::Signing secrets not set - building unsigned/release-ready (debug-signed) APK"
-            ./gradlew :vector-app:assembleFdroidRelease --no-daemon
+          if [ "$SIGNING" = "temporary-ci" ]; then
+            echo "::warning::Signing secrets not set - building with ephemeral CI keystore (NOT for distribution). Add FARMCOMM_* secrets for production signing."
           fi
+          ./gradlew :vector-app:assembleFdroidRelease --no-daemon -PfarmcommSigningEnv=1
 
       - name: Locate APK + compute SHA-256
         run: |
