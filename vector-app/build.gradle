@@ -186,10 +186,10 @@ android {
             def baseVariantVersion = variant.versionCode * 10
             variant.outputs.each { output ->
                 def baseAbiVersionCode = project.ext.abiVersionCodes.get(output.getFilter(OutputFile.ABI))
-                // FarmComm Phase 6B: force fdroid APK versionCode to 225770361 (+1 over installed 225770360)
+                // FarmComm Phase 6B: force fdroid APK versionCode to 225770363 (+1 over installed 225770362)
                 // so adb install -r succeeds as an upgrade (no downgrade). Other flavors keep ABI logic.
                 if (variant.flavorName == "fdroid") {
-                    output.versionCodeOverride = 225770362
+                    output.versionCodeOverride = 225770363
                 } else {
                     output.versionCodeOverride = baseVariantVersion + baseAbiVersionCode
                 }

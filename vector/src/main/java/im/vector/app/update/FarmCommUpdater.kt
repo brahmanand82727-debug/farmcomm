@@ -36,8 +36,30 @@ object FarmCommUpdater {
         "https://api.github.com/repos/brahmanand82727-debug/farmcomm/releases/latest"
     private const val PREFS = "farmcomm_updater_prefs"
     private const val KEY_LAST_CHECK = "last_check_ms"
-    private const val KEY_LAST_TAG = "last_seen_tag"
+    private const val KEY_LAST_CODE = "last_seen_code"
     private const val THROTTLE_MS = 6L * 60 * 60 * 1000 // 6 hours
+
+    /**
+     * Latest release versionCode, parsed from the release body as `versionCode: <N>`.
+     * Returns null when the body has no such line or N is not numeric, so we never
+     * compare a tag string to a numeric version code (the old false-positive bug).
+     */
+    private fun releaseVersionCode(releaseBody: String): Long? {
+            return try {
+                val m = Regex("""versionCode:\s*(\d+)""").find(releaseBody) ?: return null
+                m.groupValues[1].toLongOrNull()
+            } catch (t: Throwable) {
+                Timber.d(t, "FarmCommUpdater versionCode parse failed")
+                null
+            }
+        }
+
+    private fun currentVersionCode(context: Context): Long? = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+    } catch (t: Throwable) {
+        Timber.d(t, "FarmCommUpdater versionCode read failed")
+        null
+    }
 
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -54,25 +76,22 @@ object FarmCommUpdater {
                 val releaseBody = httpGetJson(RELEASE_URL) ?: return@execute
                 prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
 
-                val tag = runCatching { JSONObject(releaseBody).optString("tag_name") }.getOrNull()
-                    ?.takeIf { it.isNotBlank() } ?: return@execute
-                if (tag == prefs.getString(KEY_LAST_TAG, null)) return@execute // already offered
-
-                val currentVersion = currentVersionName(context) ?: return@execute
-                if (tag == currentVersion) {
-                    prefs.edit().putString(KEY_LAST_TAG, tag).apply()
-                    return@execute
-                }
+                val latestCode = releaseVersionCode(releaseBody) ?: return@execute
+                val currentCode = currentVersionCode(context) ?: return@execute
+                // Only offer an update when the release's versionCode is strictly greater.
+                // Tags (e.g. v0.1.0-ci) are never compared to versionName (e.g. 1.6.68-dev).
+                if (latestCode <= currentCode) return@execute
+                if (latestCode == prefs.getLong(KEY_LAST_CODE, 0L)) return@execute // already offered
 
                 val apkUrl = findApkUrl(releaseBody) ?: return@execute
-                prefs.edit().putString(KEY_LAST_TAG, tag).apply()
+                prefs.edit().putLong(KEY_LAST_CODE, latestCode).apply()
 
                 main.post {
                     if (activity.isFinishing || activity.isDestroyed) return@post
                     AlertDialog.Builder(activity)
                         .setTitle("FarmComm Update Available")
                         .setMessage(
-                            "A new version ($tag) is available.\n\n" +
+                            "A newer build (versionCode $latestCode) is available.\n\n" +
                                 "Update now to get the latest fixes. " +
                                 "Installing over your current build keeps your data when the signing key matches."
                         )
@@ -117,22 +136,12 @@ object FarmCommUpdater {
         }
     }
 
-    private fun currentVersionName(context: Context): String? {
-        return try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        } catch (t: Throwable) {
-            null
-        }
-    }
-
     private fun downloadAndInstall(activity: Activity, apkUrl: String) {
         executor.execute {
             try {
                 val context = activity.applicationContext
-                val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                    ?: context.getExternalFilesDir(null)
-                    ?: context.cacheDir
-                val file = File(dir, "farmcomm-update.apk")
+                val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: context.cacheDir, "farmcomm-update.apk")
                 Timber.i("FarmCommUpdater downloading $apkUrl -> ${file.absolutePath}")
 
                 downloadToFile(apkUrl, file)
@@ -176,16 +185,30 @@ object FarmCommUpdater {
         conn.readTimeout = 30000
         conn.requestMethod = "GET"
         conn.connect()
-        val input = conn.inputStream
-        val output = dest.outputStream()
-        val buf = ByteArray(8192)
-        while (true) {
-            val n = input.read(buf)
-            if (n <= 0) break
-            output.write(buf, 0, n)
+        if (conn.responseCode !in 200..299) {
+            conn.disconnect()
+            throw IllegalStateException("Download HTTP ${conn.responseCode}")
         }
-        input.close()
-        output.close()
+        val input = conn.inputStream
+        val tmp = File(dest.parentFile, "${dest.name}.part")
+        val output = tmp.outputStream()
+        try {
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                output.write(buf, 0, n)
+            }
+            output.flush()
+        } finally {
+            input.close()
+            output.close()
+        }
         conn.disconnect()
+        // Atomic swap so a partial download is never handed to FileProvider.
+        if (!tmp.renameTo(dest)) {
+            tmp.delete()
+            throw IllegalStateException("Could not finalize ${dest.name}")
+        }
     }
 }

@@ -152,11 +152,18 @@ jobs:
         run: |
           set -e
           TAG="${GITHUB_REF_NAME}"
+          # Version code parsed from the Gradle fdroid override so FarmCommUpdater.kt
+          # always compares the exact same number the APK was built with.
+          VC=$(grep -oE 'versionCodeOverride = [0-9]+' vector-app/build.gradle | grep -oE '[0-9]+' | head -1)
+          [ -n "$VC" ] || VC="unknown"
           # Annotate the release with signing status so consumers can tell ephemeral CI builds apart.
           if [ "$SIGNING_STATUS" = "ephemeral-ci" ]; then
             NOTES="⚠️ **Ephemeral CI-signed build** (temporary keystore, NOT for distribution). Add FARMCOMM_* secrets for production signing."
           else
             NOTES="✅ Production-signed build (FARMCOMM_* secrets)."
           fi
+          NOTES="$NOTES
+
+          versionCode: $VC"
           gh release edit "$TAG" --notes "$NOTES" 2>/dev/null || true
           gh release upload "$TAG" "$APK" sha256sum.txt --clobber
