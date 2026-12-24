@@ -73,4 +73,8 @@
 
     </application>
 
+    <!-- Needed to launch the package installer for in-app updates (Android 11+).
+         Runtime prompt via Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES when not granted. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
 </manifest>

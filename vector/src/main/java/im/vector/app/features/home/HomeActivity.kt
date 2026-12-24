@@ -36,6 +36,7 @@ import im.vector.app.core.extensions.restart
 import im.vector.app.core.extensions.validateBackPressed
 import im.vector.app.core.platform.VectorBaseActivity
 import im.vector.app.core.platform.VectorMenuProvider
+import im.vector.app.update.FarmCommUpdater
 import im.vector.app.core.pushers.UnifiedPushHelper
 import im.vector.app.core.utils.registerForPermissionsResult
 import im.vector.app.core.utils.startSharePlainTextIntent
@@ -601,6 +602,9 @@ class HomeActivity :
         if (nightlyProxy.canDisplayPopup()) {
             nightlyProxy.updateApplication()
         }
+
+        // Non-blocking in-app update check (throttled to once per 6h; silent on failure).
+        FarmCommUpdater.maybeCheck(this)
 
         checkNewAppLayoutFlagChange()
     }

@@ -32,6 +32,10 @@ jobs:
   release-apk:
     name: Test + Build Release APK (arm64-v8a)
     runs-on: ubuntu-latest
+    env:
+      # Match the green build.yml run: enough heap for R8 minify (fixes OutOfMemoryError in
+      # minifyFdroidReleaseWithR8). R8 stays ENABLED - this only raises the JVM/kotlin daemon heap.
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx5120m -Dfile.encoding=UTF-8 -XX:+HeapDumpOnOutOfMemoryError -XX:MaxMetaspaceSize=1g" -Dkotlin.daemon.jvm.options="-Xmx2560m" -Dkotlin.incremental=false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -110,6 +114,16 @@ jobs:
           fi
           ./gradlew :vector-app:assembleFdroidRelease --no-daemon
 
+      - name: Label signing status (ephemeral vs secrets)
+        run: |
+          set -e
+          if [ "$SIGNING" = "temporary-ci" ]; then
+            echo "SIGNING_STATUS=ephemeral-ci" >> "$GITHUB_ENV"
+            echo "::warning::Ephemeral CI keystore in use - artifact is NOT for distribution. Add FARMCOMM_* secrets for production signing."
+          else
+            echo "SIGNING_STATUS=production-secrets" >> "$GITHUB_ENV"
+          fi
+
       - name: Locate APK + compute SHA-256
         run: |
           set -e
@@ -131,10 +145,18 @@ jobs:
             sha256sum.txt
           if-no-files-found: error
 
-      - name: Attach to GitHub Release (on release/tag)
+      - name: Attach to GitHub Release (on release/tag) + annotate signing
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           TAG="${GITHUB_REF_NAME}"
+          # Annotate the release with signing status so consumers can tell ephemeral CI builds apart.
+          if [ "$SIGNING_STATUS" = "ephemeral-ci" ]; then
+            NOTES="⚠️ **Ephemeral CI-signed build** (temporary keystore, NOT for distribution). Add FARMCOMM_* secrets for production signing."
+          else
+            NOTES="✅ Production-signed build (FARMCOMM_* secrets)."
+          fi
+          gh release edit "$TAG" --notes "$NOTES" 2>/dev/null || true
           gh release upload "$TAG" "$APK" sha256sum.txt --clobber
