@@ -4,16 +4,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.DownloadManager
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import androidx.core.content.edit
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
@@ -105,23 +102,27 @@ object FarmCommUpdater {
         null
     }
 
-    private fun findApkUrl(releaseBody: String): String? = try {
-        val assets = JSONObject(releaseBody).optJSONArray("assets") ?: return null
-        for (i in 0 until assets.length()) {
-            val asset = assets.getJSONObject(i)
-            val name = asset.optString("name").lowercase()
-            if (name.endsWith(".apk")) return asset.optString("browser_download_url")
+    private fun findApkUrl(releaseBody: String): String? {
+        return try {
+            val assets = JSONObject(releaseBody).optJSONArray("assets") ?: return null
+            for (i in 0 until assets.length()) {
+                val asset = assets.getJSONObject(i)
+                val name = asset.optString("name").lowercase()
+                if (name.endsWith(".apk")) return asset.optString("browser_download_url")
+            }
+            null
+        } catch (t: Throwable) {
+            Timber.d(t, "FarmCommUpdater asset parse failed")
+            null
         }
-        null
-    } catch (t: Throwable) {
-        Timber.d(t, "FarmCommUpdater asset parse failed")
-        null
     }
 
-    private fun currentVersionName(context: Context): String? = try {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    } catch (t: Throwable) {
-        null
+    private fun currentVersionName(context: Context): String? {
+        return try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (t: Throwable) {
+            null
+        }
     }
 
     private fun downloadAndInstall(activity: Activity, apkUrl: String) {
