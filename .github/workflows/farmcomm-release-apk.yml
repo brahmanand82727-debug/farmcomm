@@ -106,13 +106,26 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
-      - name: Build Release APK (fdroid, arm64-v8a)
+      - name: Decode Google/Firebase google-services.json (from secret; never echoed)
+        env:
+          FARMCOMM_GOOGLE_SERVICES_JSON_B64: ${{ secrets.FARMCOMM_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          set -e
+          if [ -z "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" ]; then
+            echo "::warning::FARMCOMM_GOOGLE_SERVICES_JSON_B64 not set - gplay build needs it for google-services.json plugin."
+          else
+            echo "Decoding google-services.json (secret not echoed)"
+            printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | base64 -d > vector-app/google-services.json
+            echo "google-services.json written (bytes: $(wc -c < vector-app/google-services.json))"
+          fi
+
+      - name: Build Release APK (gplay, arm64-v8a, R8 ON)
         run: |
           set -e
           if [ "$SIGNING" = "temporary-ci" ]; then
             echo "::warning::Signing secrets not set - building with ephemeral CI keystore (NOT for distribution). Add FARMCOMM_* secrets for production signing."
           fi
-          ./gradlew :vector-app:assembleFdroidRelease --no-daemon
+          ./gradlew :vector-app:assembleGplayRelease --no-daemon
 
       - name: Label signing status (ephemeral vs secrets)
         run: |
@@ -127,7 +140,7 @@ jobs:
       - name: Locate APK + compute SHA-256
         run: |
           set -e
-          APK=$(find vector-app/build/outputs -name '*fdroid*release*.apk' | head -1)
+          APK=$(find vector-app/build/outputs -name '*gplay*release*.apk' | head -1)
           if [ -z "$APK" ]; then
             APK=$(find vector-app/build/outputs -name '*release*.apk' | head -1)
           fi
@@ -136,10 +149,43 @@ jobs:
           sha256sum "$APK" > sha256sum.txt
           echo "SHA-256: $(cat sha256sum.txt)"
 
+      - name: Verify gplay APK versionCode/versionName
+        run: |
+          set -e
+          echo "Verifying gplay release APK version..."
+          if command -v aapt2 >/dev/null 2>&1; then
+            echo "aapt2 found; reading package info"
+            aapt2 dump badging "$APK" > /tmp/badging.txt 2>&1 || true
+          fi
+          # Prefer aapt2/bundletool fallbacks; if unavailable, use unzip of AndroidManifest is not reliable,
+          # so attempt apkanalyzer if present, else aapt.
+          VERIFY=""
+          if command -v aapt2 >/dev/null 2>&1; then
+            VC=$(aapt2 dump badging "$APK" | grep -oE "versionCode='?[0-9]+'?" | head -1 | grep -oE "[0-9]+")
+            VN=$(aapt2 dump badging "$APK" | grep -oE "versionName='?[^']+'?" | head -1 | sed "s/.*versionName='\([^']*\)'.*/\1/")
+            VERIFY="aapt2"
+          elif command -v aapt >/dev/null 2>&1; then
+            VC=$(aapt dump badging "$APK" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2)
+            VN=$(aapt dump badging "$APK" | grep -oE "versionName='[^']+'" | head -1 | sed "s/versionName='\(.*\)'/\1/")
+            VERIFY="aapt"
+          elif command -v apkanalyzer >/dev/null 2>&1; then
+            VC=$(apkanalyzer manifest application-id "$APK" >/dev/null 2>&1; apkanalyzer manifest version-code "$APK")
+            VN=$(apkanalyzer manifest version-name "$APK")
+            VERIFY="apkanalyzer"
+          fi
+          echo "VERIFY_TOOL=$VERIFY"
+          echo "versionCode=$VC"
+          echo "versionName=$VN"
+          [ "$VC" = "225770364" ] || { echo "::error::Expected versionCode 225770364, got $VC"; exit 1; }
+          [ "$VN" = "1.0.0" ] || { echo "::error::Expected versionName 1.0.0, got $VN"; exit 1; }
+          echo "GPLAY_VERSIONCODE=225770364" >> "$GITHUB_ENV"
+          echo "GPLAY_VERSIONNAME=1.0.0" >> "$GITHUB_ENV"
+          echo "::notice::gplay APK verified: versionCode=$VC versionName=$VN (tool=$VERIFY)"
+
       - name: Upload APK + sha256sum (artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: farmcomm-fdroid-arm64-v8a
+          name: farmcomm-gplay-arm64-v8a
           path: |
             ${{ env.APK }}
             sha256sum.txt
@@ -152,10 +198,9 @@ jobs:
         run: |
           set -e
           TAG="${GITHUB_REF_NAME}"
-          # Version code parsed from the Gradle fdroid override so FarmCommUpdater.kt
-          # always compares the exact same number the APK was built with.
-          VC=$(grep -oE 'versionCodeOverride = [0-9]+' vector-app/build.gradle | grep -oE '[0-9]+' | head -1)
-          [ -n "$VC" ] || VC="unknown"
+          # Use the versionCode verified from the built gplay APK (set in the verify step),
+          # so FarmCommUpdater.kt compares the exact number the release APK was built with.
+          VC="${GPLAY_VERSIONCODE:-unknown}"
           # Annotate the release with signing status so consumers can tell ephemeral CI builds apart.
           if [ "$SIGNING_STATUS" = "ephemeral-ci" ]; then
             NOTES="⚠️ **Ephemeral CI-signed build** (temporary keystore, NOT for distribution). Add FARMCOMM_* secrets for production signing."
