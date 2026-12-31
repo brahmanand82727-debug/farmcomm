@@ -351,3 +351,28 @@ DATE: 2026-12-23 ~01:1x IST
 GIT: tags=0; NO commit; NO source edits (STATUS/AUTO_QUEUE notes only). git status --short=18 lines (pre-existing). No passwords printed.
 
 STATE=PHASE8_FINAL_SEALED_CLEAN
+
+===== PHASE 21C / 21D / 22 — v1.0.0 PRODUCTION + MASTER RESUME =====
+LIVE_RELEASE=v1.0.0 (Production — FCM Push + Sygnal)
+RELEASE_URL=https://github.com/brahmanand82727-debug/farmcomm/releases/tag/v1.0.0
+REPO_RELEASES_API=https://api.github.com/repos/brahmanand82727-debug/farmcomm/releases/latest
+versionCode=225770364
+versionName=1.0.0
+CI_RUN=52896437720 (green)
+COMMIT=0ed504fe20
+APK_SHA256=8c8b3b22b65c2faef5b23fef7d8e6e97d0fbddc35227ee11c8fb04a9ab6236ce
+APK_SIZE=111308312
+CERT_CN=FarmComm Production
+CERT_SHA256=5dce70cf0502e0a664215eafd0274b2348ae48a5feadfa76f6eb549be16a4b03
+ASSETS=vector-gplay-release.apk, sha256sum.txt
+IN_PLACE_UPGRADE=verified over 225770363 (no uninstall)
+FCM_WAKEUP_VERIFIED=14/14 HTTP 200, 0 FATAL, 0 ForegroundServiceStartNotAllowedException
+MASTER_RESUME_DOC=docs/PROJECT_RESUME_MASTER.md (zero secrets)
+STATUS_POINTER=/home/pummy/farmcomm/STATUS.txt
+HDD_MOUNT=/media/pummy/hdd (/dev/sdb1 ext4, ~295G free)
+HDD_BACKUP_DIR=/media/pummy/hdd/Backups/FarmComm_v1.0.0_2026-12-31
+BACKUP_SHA256SUMS=/media/pummy/hdd/Backups/FarmComm_v1.0.0_2026-12-31/BACKUP_SHA256SUMS.txt
+VAULTS=/home/pummy/.farmcomm-signing, /home/pummy/.farmcomm-fcm (chmod 600, never commit/upload)
+TAGS_COUNT=0
+UPSTREAM=push to element-hq/element-android FORBIDDEN
+NOTE=See docs/PROJECT_RESUME_MASTER.md for full snapshot, architecture, paths, fixes, guardrails, and a New Chat Bootstrap Prompt.
