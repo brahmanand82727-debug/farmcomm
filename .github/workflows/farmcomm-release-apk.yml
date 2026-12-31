@@ -158,25 +158,25 @@ jobs:
         run: |
           set -e
           echo "Verifying gplay release APK version..."
-          if command -v aapt2 >/dev/null 2>&1; then
-            echo "aapt2 found; reading package info"
-            aapt2 dump badging "$APK" > /tmp/badging.txt 2>&1 || true
-          fi
-          # Prefer aapt2/bundletool fallbacks; if unavailable, use unzip of AndroidManifest is not reliable,
-          # so attempt apkanalyzer if present, else aapt.
-          VERIFY=""
-          if command -v aapt2 >/dev/null 2>&1; then
-            VC=$(aapt2 dump badging "$APK" | grep -oE "versionCode='?[0-9]+'?" | head -1 | grep -oE "[0-9]+")
-            VN=$(aapt2 dump badging "$APK" | grep -oE "versionName='?[^']+'?" | head -1 | sed "s/.*versionName='\([^']*\)'.*/\1/")
-            VERIFY="aapt2"
+          # Locate aapt2/aapt from build-tools explicitly (runner PATH may not include them)
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          [ -x "$BT/aapt2" ] || BT="$(dirname "$(command -v aapt2 2>/dev/null || echo /nonexistent)")"
+          if [ -x "$BT/aapt2" ]; then
+            echo "Using build-tools aapt2 at $BT/aapt2"
+            aapt2="$BT/aapt2"
+            VC=$("$aapt2" dump badging "$APK" | grep -oE "versionCode='?[0-9]+'?" | head -1 | grep -oE "[0-9]+")
+            VN=$("$aapt2" dump badging "$APK" | grep -oE "versionName='?[^']+'?" | head -1 | sed "s/.*versionName='\([^']*\)'.*/\1/")
+            VERIFY="aapt2($BT)"
           elif command -v aapt >/dev/null 2>&1; then
             VC=$(aapt dump badging "$APK" | grep -oE "versionCode=[0-9]+" | head -1 | cut -d= -f2)
             VN=$(aapt dump badging "$APK" | grep -oE "versionName='[^']+'" | head -1 | sed "s/versionName='\(.*\)'/\1/")
             VERIFY="aapt"
           elif command -v apkanalyzer >/dev/null 2>&1; then
-            VC=$(apkanalyzer manifest application-id "$APK" >/dev/null 2>&1; apkanalyzer manifest version-code "$APK")
+            VC=$(apkanalyzer manifest version-code "$APK")
             VN=$(apkanalyzer manifest version-name "$APK")
             VERIFY="apkanalyzer"
+          else
+            echo "::error::No APK inspection tool (aapt2/aapt/apkanalyzer) found"; exit 1
           fi
           echo "VERIFY_TOOL=$VERIFY"
           echo "versionCode=$VC"
