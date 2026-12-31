@@ -35,3 +35,8 @@ HANDOFF.md
 
 # farmcomm inbox watcher outputs
 inbox/
+
+# FarmComm: Google/Firebase service configs are decoded at build time from secrets
+# (FARMCOMM_GOOGLE_SERVICES_JSON_B64) - NEVER commit them.
+vector-app/google-services.json
+vector-app/src/gplay/google-services.json

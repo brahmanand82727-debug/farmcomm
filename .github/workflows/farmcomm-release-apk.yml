@@ -115,8 +115,12 @@ jobs:
             echo "::warning::FARMCOMM_GOOGLE_SERVICES_JSON_B64 not set - gplay build needs it for google-services.json plugin."
           else
             echo "Decoding google-services.json (secret not echoed)"
+            # Write to both the module root (task contract) and the gplay release source-set path the
+            # Google Services plugin reads for :vector-app:assembleGplayRelease, so the plugin finds a
+            # client matching applicationId com.farmcomm.chat.
             printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | base64 -d > vector-app/google-services.json
-            echo "google-services.json written (bytes: $(wc -c < vector-app/google-services.json))"
+            printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | base64 -d > vector-app/src/gplay/release/google-services.json
+            echo "google-services.json written (root bytes: $(wc -c < vector-app/google-services.json))"
           fi
 
       - name: Build Release APK (gplay, arm64-v8a, R8 ON)

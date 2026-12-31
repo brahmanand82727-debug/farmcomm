@@ -188,8 +188,12 @@ android {
                 def baseAbiVersionCode = project.ext.abiVersionCodes.get(output.getFilter(OutputFile.ABI))
                 // FarmComm Phase 6B: force fdroid APK versionCode to 225770363 (+1 over installed 225770362)
                 // so adb install -r succeeds as an upgrade (no downgrade). Other flavors keep ABI logic.
+                // FarmComm Phase 3 Step 3: gplay release build gets a pinned versionCode (225770364)
+                // and versionName (1.0.0) so CI-signed Play builds match the in-app updater contract.
                 if (variant.flavorName == "fdroid") {
                     output.versionCodeOverride = 225770363
+                } else if (variant.flavorName == "gplay" && variant.buildType.name == "release") {
+                    output.versionCodeOverride = 225770364
                 } else {
                     output.versionCodeOverride = baseVariantVersion + baseAbiVersionCode
                 }
@@ -320,7 +324,9 @@ android {
 
             dimension "store"
             isDefault = true
-            versionName "${versionMajor}.${versionMinor}.${versionPatch}${getGplayVersionSuffix()}"
+            // FarmComm Phase 3 Step 3: pin the gplay flavor versionName to 1.0.0 (release build),
+            // so CI-signed Play builds match the in-app updater contract exactly.
+            versionName "1.0.0"
             buildConfigField "String", "SHORT_FLAVOR_DESCRIPTION", "\"G\""
             buildConfigField "String", "FLAVOR_DESCRIPTION", "\"GooglePlay\""
         }
