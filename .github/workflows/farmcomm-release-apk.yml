@@ -117,9 +117,10 @@ jobs:
             echo "Decoding google-services.json (secret not echoed)"
             # Write to both the module root (task contract) and the gplay release source-set path the
             # Google Services plugin reads for :vector-app:assembleGplayRelease, so the plugin finds a
-            # client matching applicationId com.farmcomm.chat.
-            printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | base64 -d > vector-app/google-services.json
-            printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | base64 -d > vector-app/src/gplay/release/google-services.json
+            # client matching applicationId com.farmcomm.chat. Strip any whitespace/newlines so the
+            # payload can never be corrupted by a line-wrapped or trailing-newline secret.
+            printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | tr -d '[:space:]' | base64 -d > vector-app/google-services.json
+            printf '%s' "$FARMCOMM_GOOGLE_SERVICES_JSON_B64" | tr -d '[:space:]' | base64 -d > vector-app/src/gplay/release/google-services.json
             echo "google-services.json written (root bytes: $(wc -c < vector-app/google-services.json))"
           fi
 
